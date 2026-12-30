@@ -14,32 +14,34 @@
 
 ## 台账
 
-台账文件：
+三个 Agent 工具共用同一份主台账：
 
-`reports/topics/doi-ledger.tsv`
+`D:\agents-workspace\shared\data\wechat-cmc-doi-ledger.tsv`
 
-台账由选题报告自动生成，不要手工维护。默认从所有选题报告的决策卡“来源信息”行提取 DOI，并记录首次出现的报告、日期和原始标题。
+项目内的 `reports/topics/doi-ledger.tsv` 只作可读快照，不是事实源；若两者冲突，以共享主台账为准。主台账由选题报告自动生成，不要手工维护。默认从各项目选题报告的决策卡“来源信息”行提取 DOI，并记录首次出现的报告、日期和原始标题。
+
+`manage_doi_ledger.py` 默认固定读取共享主台账，也可用环境变量 `WECHAT_CMC_DOI_LEDGER` 或 `--ledger` 显式覆盖路径。`sync` 必须采用合并写入：保留主台账中其他 Agent 已记录的 DOI，只追加新 DOI 或更新更早的首次出现记录。
 
 典型记录：
 
 ```text
 doi	first_seen_report	first_seen_date	original_title
-10.1021/acs.molpharmaceut.5c01450	2026-09-16-关联度筛选.md	2026-09-16	The Stealth Hazard...
+10.1021/acs.molpharmaceut.5c01450	Codex|2026-09-16-关联度筛选.md	2026-09-16	The Stealth Hazard...
 ```
 
 ## 每次选题的操作
 
-开始扫描前：
+需要提交正式报告时，在筛选前同步既有正式决策卡。检索探量、试跑和用户提供材料的初评只读查询，过程稿放在 `reports/topics/` 之外。共享台账不可用时记录「排重待核验」：
 
 ```bash
-python scripts/manage_doi_ledger.py sync --project-root <项目根目录>
+python scripts/manage_doi_ledger.py sync --project-root <项目根目录> --ledger "D:\agents-workspace\shared\data\wechat-cmc-doi-ledger.tsv"
 ```
 
 候选进入完整评分前，对单个或批量 DOI 检查：
 
 ```bash
-python scripts/manage_doi_ledger.py check --project-root <项目根目录> --doi "10.xxxx/yyyy"
-python scripts/manage_doi_ledger.py check --project-root <项目根目录> --input-file candidate-dois.txt
+python scripts/manage_doi_ledger.py check --project-root <项目根目录> --ledger "D:\agents-workspace\shared\data\wechat-cmc-doi-ledger.tsv" --doi "10.xxxx/yyyy"
+python scripts/manage_doi_ledger.py check --project-root <项目根目录> --ledger "D:\agents-workspace\shared\data\wechat-cmc-doi-ledger.tsv" --input-file candidate-dois.txt
 ```
 
 检查结果中，只有 `allowed` 内的 DOI 可以继续评分。`blocked` 中的 DOI 必须在报告里明确列为历史重复并淘汰。
@@ -49,10 +51,10 @@ python scripts/manage_doi_ledger.py check --project-root <项目根目录> --inp
 报告保存后再次运行：
 
 ```bash
-python scripts/manage_doi_ledger.py sync --project-root <项目根目录>
+python scripts/manage_doi_ledger.py sync --project-root <项目根目录> --ledger "D:\agents-workspace\shared\data\wechat-cmc-doi-ledger.tsv"
 ```
 
-这样本次决策卡中的新 DOI 会成为后续运行的排除项。迁移旧报告时如发现格式不统一，可使用 `sync --scope all` 从全部 Markdown 文本兜底提取 DOI；日常运行仍默认使用决策卡的“来源信息”行。
+这样本次决策卡中的新 DOI 会进入共享主台账，并成为三个 Agent 后续运行的共同排除项。迁移旧报告时如发现格式不统一，可使用 `sync --scope all` 从全部 Markdown 文本兜底提取 DOI；日常运行仍默认使用决策卡的“来源信息”行。迁移完成后应人工审计，避免把普通参考文献误记入正式台账。
 
 ## 规范化
 
